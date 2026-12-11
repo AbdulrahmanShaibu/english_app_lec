@@ -18,8 +18,7 @@ class PhonologyAudioScreen extends StatefulWidget {
       _PhonologyAudioScreenState();
 }
 
-class _PhonologyAudioScreenState
-    extends State<PhonologyAudioScreen> {
+class _PhonologyAudioScreenState extends State<PhonologyAudioScreen> {
   static const Color primaryColor = Color(0xFF243B80);
   static const Color accentColor = Color(0xFF526DE0);
   static const Color backgroundColor = Color(0xFFF4F6FC);
@@ -43,6 +42,20 @@ class _PhonologyAudioScreenState
   void initState() {
     super.initState();
     _listenToPlayer();
+    _configureAudioPlayer();
+  }
+
+  Future<void> _configureAudioPlayer() async {
+    try {
+      await _player.setReleaseMode(ReleaseMode.stop);
+      await _player.setVolume(1.0);
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _error = 'Unable to configure the audio player.';
+      });
+    }
   }
 
   void _listenToPlayer() {
@@ -82,6 +95,27 @@ class _PhonologyAudioScreenState
         _position = _duration;
       });
     });
+  }
+
+  // Gets the audio URL for the currently selected lesson.
+  // It also supports differences in capitalization and spaces.
+  String? _getAudioUrl() {
+    final exactUrl = pronunciationAudioUrls[widget.subtopic];
+
+    if (exactUrl != null && exactUrl.trim().isNotEmpty) {
+      return exactUrl.trim();
+    }
+
+    final requestedTopic = widget.subtopic.trim().toLowerCase();
+
+    for (final entry in pronunciationAudioUrls.entries) {
+      if (entry.key.trim().toLowerCase() == requestedTopic &&
+          entry.value.trim().isNotEmpty) {
+        return entry.value.trim();
+      }
+    }
+
+    return null;
   }
 
   @override
@@ -125,14 +159,28 @@ class _PhonologyAudioScreenState
     return '$minutes:${seconds.toString().padLeft(2, '0')}';
   }
 
+  // Main play/pause button.
   Future<void> _playPause() async {
     if (_loading) return;
 
-    final url = pronunciationAudioUrls[widget.subtopic];
+    final url = _getAudioUrl();
 
-    if (url == null || url.trim().isEmpty) {
+    if (url == null) {
       setState(() {
-        _error = 'No audio file has been added for this lesson.';
+        _error =
+            'No audio file is available for "${widget.subtopic}". '
+            'Please add its audio URL in learning_data.dart.';
+      });
+      return;
+    }
+
+    final uri = Uri.tryParse(url);
+
+    if (uri == null ||
+        (uri.scheme != 'https' && uri.scheme != 'http') ||
+        uri.host.isEmpty) {
+      setState(() {
+        _error = 'The audio URL for this lesson is invalid.';
       });
       return;
     }
@@ -143,22 +191,33 @@ class _PhonologyAudioScreenState
     });
 
     try {
+      await _player.setVolume(1.0);
+
       if (_playerState == PlayerState.playing) {
+        // Pause the currently playing audio.
         await _player.pause();
       } else if (_playerState == PlayerState.paused) {
-        await _player.resume();
-      } else if (_playerState == PlayerState.completed) {
-        await _player.seek(Duration.zero);
+        // Continue from the paused position.
         await _player.resume();
       } else {
-        await _player.play(UrlSource(url));
+        // Start fresh, including when the previous audio completed.
+        await _player.stop();
+
+        setState(() {
+          _position = Duration.zero;
+        });
+
+        await _player.play(
+          UrlSource(url),
+        );
       }
     } catch (e) {
       if (!mounted) return;
 
       setState(() {
         _error =
-            'Audio could not be played. Check your internet connection and audio URL.';
+            'Audio playback failed. Check your internet connection '
+            'and confirm that the URL points directly to a playable audio file.';
       });
     } finally {
       if (mounted) {
@@ -169,6 +228,7 @@ class _PhonologyAudioScreenState
     }
   }
 
+  // Moves the audio to a selected position.
   Future<void> _seekAudio(double value) async {
     final newPosition = Duration(
       milliseconds: value.toInt(),
@@ -176,6 +236,12 @@ class _PhonologyAudioScreenState
 
     try {
       await _player.seek(newPosition);
+
+      if (!mounted) return;
+
+      setState(() {
+        _position = newPosition;
+      });
     } catch (e) {
       if (!mounted) return;
 
@@ -185,24 +251,64 @@ class _PhonologyAudioScreenState
     }
   }
 
+  // Restarts the selected lesson from the beginning.
   Future<void> _restartAudio() async {
-    try {
-      await _player.seek(Duration.zero);
+    if (_loading) return;
 
-      if (_playerState == PlayerState.completed) {
-        await _player.resume();
-      }
+    final url = _getAudioUrl();
+
+    if (url == null) {
+      setState(() {
+        _error = 'No audio file is available for this lesson.';
+      });
+      return;
+    }
+
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+
+    try {
+      await _player.stop();
+      await _player.setVolume(1.0);
+
+      setState(() {
+        _position = Duration.zero;
+      });
+
+      await _player.play(
+        UrlSource(url),
+      );
     } catch (e) {
       if (!mounted) return;
 
       setState(() {
-        _error = 'Unable to restart the audio.';
+        _error = 'Unable to restart the audio. Please try again.';
       });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+        });
+      }
     }
   }
 
+  // Skips forward by ten seconds.
+  Future<void> _forwardAudio() async {
+    if (_duration.inMilliseconds <= 0) return;
+
+    final newPosition = Duration(
+      milliseconds: (_position.inMilliseconds + 10000)
+          .clamp(0, _duration.inMilliseconds),
+    );
+
+    await _seekAudio(newPosition.inMilliseconds.toDouble());
+  }
+
   String get _statusText {
-    if (_loading) return 'Loading audio...';
+    if (_loading) return 'LOADING AUDIO...';
 
     switch (_playerState) {
       case PlayerState.playing:
@@ -568,7 +674,9 @@ class _PhonologyAudioScreenState
                     shape: BoxShape.circle,
                   ),
                 ),
+
                 const SizedBox(width: 7),
+
                 Text(
                   _statusText,
                   style: TextStyle(
@@ -618,6 +726,7 @@ class _PhonologyAudioScreenState
                     fontWeight: FontWeight.w600,
                   ),
                 ),
+
                 Text(
                   _formatDuration(_duration),
                   style: const TextStyle(
@@ -636,7 +745,7 @@ class _PhonologyAudioScreenState
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               IconButton(
-                onPressed: _restartAudio,
+                onPressed: _loading ? null : _restartAudio,
                 tooltip: 'Restart audio',
                 icon: const Icon(
                   Icons.replay_rounded,
@@ -684,14 +793,7 @@ class _PhonologyAudioScreenState
 
               IconButton(
                 onPressed: _duration.inMilliseconds > 0
-                    ? () => _seekAudio(
-                          (_position.inMilliseconds + 10000)
-                              .clamp(
-                                0,
-                                _duration.inMilliseconds,
-                              )
-                              .toDouble(),
-                        )
+                    ? _forwardAudio
                     : null,
                 tooltip: 'Forward 10 seconds',
                 icon: const Icon(
@@ -785,7 +887,9 @@ class _PhonologyAudioScreenState
                 color: accentColor,
                 size: 22,
               ),
+
               SizedBox(width: 9),
+
               Text(
                 'Practice Tips',
                 style: TextStyle(

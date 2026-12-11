@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'level_screen.dart';
 
@@ -185,15 +184,24 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ],
           ),
-          child: const Icon(
-            Icons.school_rounded,
-            color: primaryColor,
-            size: 49,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Image.asset(
+              'assets/images/school.png',
+              width: 49,
+              height: 49,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) {
+                return const Icon(
+                  Icons.school_rounded,
+                  color: primaryColor,
+                  size: 49,
+                );
+              },
+            ),
           ),
         ),
-
         const SizedBox(height: 20),
-
         const Text(
           'LUMINOUS',
           style: TextStyle(
@@ -203,7 +211,6 @@ class _LoginScreenState extends State<LoginScreen> {
             letterSpacing: 3,
           ),
         ),
-
         const Text(
           'ENGLISH CLASS',
           style: TextStyle(
@@ -213,9 +220,7 @@ class _LoginScreenState extends State<LoginScreen> {
             letterSpacing: 4,
           ),
         ),
-
         const SizedBox(height: 13),
-
         Text(
           'Learn. Practice. Communicate.',
           style: TextStyle(
@@ -250,6 +255,7 @@ class _LoginScreenState extends State<LoginScreen> {
             style: TextStyle(
               color: Color(0xFF1C2850),
               fontSize: 25,
+              letterSpacing: 0.5,
               fontWeight: FontWeight.w800,
             ),
           ),
@@ -445,9 +451,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ],
         ),
-
         const SizedBox(height: 12),
-
         Text(
           'LUMINOUS ENGLISH CLASS © 2026',
           style: TextStyle(

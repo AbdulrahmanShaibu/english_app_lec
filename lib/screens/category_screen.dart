@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/learning_data.dart';
 import 'subtopic_screen.dart';
 
-class CategoryScreen extends StatelessWidget {
+class CategoryScreen extends StatefulWidget {
   final String level;
 
   const CategoryScreen({
@@ -11,13 +11,101 @@ class CategoryScreen extends StatelessWidget {
     required this.level,
   });
 
+  @override
+  State<CategoryScreen> createState() => _CategoryScreenState();
+}
+
+class _CategoryScreenState extends State<CategoryScreen> {
   static const Color primaryColor = Color(0xFF243B80);
   static const Color accentColor = Color(0xFF526DE0);
   static const Color backgroundColor = Color(0xFFF4F6FC);
 
+  final TextEditingController _searchController =
+      TextEditingController();
+
+  final Set<String> _favoriteCategories = {};
+
+  bool _showSavedOnly = false;
+  bool _sortAlphabetically = false;
+
+  String? _recentCategory;
+
+  List<dynamic> get _visibleCategories {
+    final List<dynamic> result = learningCategories.where((category) {
+      final matchesSearch = category.title
+          .toLowerCase()
+          .contains(_searchController.text.trim().toLowerCase());
+
+      final matchesSaved = !_showSavedOnly ||
+          _favoriteCategories.contains(category.title);
+
+      return matchesSearch && matchesSaved;
+    }).toList();
+
+    if (_sortAlphabetically) {
+      result.sort(
+        (a, b) => a.title.toLowerCase().compareTo(
+              b.title.toLowerCase(),
+            ),
+      );
+    }
+
+    return result;
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _openCategory(dynamic category) {
+    setState(() {
+      _recentCategory = category.title;
+    });
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SubtopicScreen(
+          categoryTitle: category.title,
+        ),
+      ),
+    );
+  }
+
+  void _toggleFavorite(String title) {
+    final bool wasSaved = _favoriteCategories.contains(title);
+
+    setState(() {
+      if (wasSaved) {
+        _favoriteCategories.remove(title);
+      } else {
+        _favoriteCategories.add(title);
+      }
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          wasSaved
+              ? '$title removed from saved categories'
+              : '$title added to saved categories',
+        ),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  void _clearSearch() {
+    _searchController.clear();
+    setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
-    final categories = learningCategories;
+    final categories = _visibleCategories;
 
     return Scaffold(
       backgroundColor: backgroundColor,
@@ -31,61 +119,44 @@ class CategoryScreen extends StatelessWidget {
 
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(22, 27, 22, 17),
-                child: Row(
-                  children: [
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Learning Categories',
-                            style: TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF1C2850),
-                            ),
-                          ),
-                          SizedBox(height: 6),
-                          Text(
-                            'Choose a subject to explore and practice.',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: Color(0xFF858DA3),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFE9EDFF),
-                        borderRadius: BorderRadius.circular(15),
-                      ),
-                      child: const Icon(
-                        Icons.category_rounded,
-                        color: primaryColor,
-                        size: 24,
-                      ),
-                    ),
-                  ],
+                padding: const EdgeInsets.fromLTRB(22, 25, 22, 16),
+                child: _buildWelcomeSection(),
+              ),
+            ),
+
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: _buildSearchField(),
+              ),
+            ),
+
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 17, 20, 10),
+                child: _buildFilterSection(),
+              ),
+            ),
+
+            if (_recentCategory != null)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 5, 20, 17),
+                  child: _buildContinueLearning(),
                 ),
+              ),
+
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(22, 8, 22, 13),
+                child: _buildSectionHeading(categories.length),
               ),
             ),
 
             if (categories.isEmpty)
-              const SliverFillRemaining(
+              SliverFillRemaining(
                 hasScrollBody: false,
-                child: Center(
-                  child: Text(
-                    'No learning categories available.',
-                    style: TextStyle(
-                      color: Colors.blueGrey,
-                      fontSize: 15,
-                    ),
-                  ),
-                ),
+                child: _buildEmptyState(),
               )
             else
               SliverPadding(
@@ -101,16 +172,11 @@ class CategoryScreen extends StatelessWidget {
                           title: category.title,
                           icon: category.icon,
                           number: index + 1,
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => SubtopicScreen(
-                                  categoryTitle: category.title,
-                                ),
-                              ),
-                            );
-                          },
+                          isFavorite: _favoriteCategories
+                              .contains(category.title),
+                          onTap: () => _openCategory(category),
+                          onFavorite: () =>
+                              _toggleFavorite(category.title),
                         ),
                       );
                     },
@@ -123,6 +189,10 @@ class CategoryScreen extends StatelessWidget {
       ),
     );
   }
+
+  // --------------------------------------------------
+  // HEADER
+  // --------------------------------------------------
 
   Widget _buildHeader(BuildContext context) {
     return Container(
@@ -146,7 +216,6 @@ class CategoryScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Navigation and branding
           Row(
             children: [
               Material(
@@ -166,9 +235,7 @@ class CategoryScreen extends StatelessWidget {
                   ),
                 ),
               ),
-
               const SizedBox(width: 13),
-
               const Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -194,7 +261,6 @@ class CategoryScreen extends StatelessWidget {
                   ],
                 ),
               ),
-
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 11,
@@ -256,7 +322,6 @@ class CategoryScreen extends StatelessWidget {
 
           const SizedBox(height: 19),
 
-          // Selected level
           Container(
             padding: const EdgeInsets.symmetric(
               horizontal: 14,
@@ -289,7 +354,7 @@ class CategoryScreen extends StatelessWidget {
                 const Spacer(),
                 Flexible(
                   child: Text(
-                    level,
+                    widget.level,
                     textAlign: TextAlign.end,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -306,19 +371,424 @@ class CategoryScreen extends StatelessWidget {
       ),
     );
   }
+
+  // --------------------------------------------------
+  // WELCOME SECTION
+  // --------------------------------------------------
+
+  Widget _buildWelcomeSection() {
+    return Row(
+      children: [
+        const Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Learning Categories',
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF1C2850),
+                ),
+              ),
+              SizedBox(height: 6),
+              Text(
+                'Choose a subject to explore and practice.',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: Color(0xFF858DA3),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: const Color(0xFFE9EDFF),
+            borderRadius: BorderRadius.circular(15),
+          ),
+          child: const Icon(
+            Icons.category_rounded,
+            color: primaryColor,
+            size: 24,
+          ),
+        ),
+      ],
+    );
+  }
+
+  // --------------------------------------------------
+  // SEARCH
+  // --------------------------------------------------
+
+  Widget _buildSearchField() {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: const Color(0xFFE8EBF4),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: primaryColor.withOpacity(0.035),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: TextField(
+        controller: _searchController,
+        onChanged: (_) => setState(() {}),
+        textInputAction: TextInputAction.search,
+        decoration: InputDecoration(
+          hintText: 'Search learning categories...',
+          hintStyle: const TextStyle(
+            color: Color(0xFF9AA2B5),
+            fontSize: 13,
+          ),
+          prefixIcon: const Icon(
+            Icons.search_rounded,
+            color: accentColor,
+          ),
+          suffixIcon: _searchController.text.isNotEmpty
+              ? IconButton(
+                  tooltip: 'Clear search',
+                  onPressed: _clearSearch,
+                  icon: const Icon(
+                    Icons.close_rounded,
+                    color: Colors.blueGrey,
+                  ),
+                )
+              : null,
+          border: InputBorder.none,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 15,
+            vertical: 16,
+          ),
+        ),
+      ),
+    );
+  }
+
+  // --------------------------------------------------
+  // FILTERS AND SORTING
+  // --------------------------------------------------
+
+  Widget _buildFilterSection() {
+    return Row(
+      children: [
+        Expanded(
+          child: Wrap(
+            spacing: 8,
+            children: [
+              _buildFilterChip(
+                title: 'All',
+                selected: !_showSavedOnly,
+                icon: Icons.grid_view_rounded,
+                onTap: () {
+                  setState(() {
+                    _showSavedOnly = false;
+                  });
+                },
+              ),
+              _buildFilterChip(
+                title: 'Saved',
+                selected: _showSavedOnly,
+                icon: Icons.bookmark_rounded,
+                onTap: () {
+                  setState(() {
+                    _showSavedOnly = true;
+                  });
+                },
+              ),
+            ],
+          ),
+        ),
+        IconButton(
+          tooltip: _sortAlphabetically
+              ? 'Show original order'
+              : 'Sort alphabetically',
+          onPressed: () {
+            setState(() {
+              _sortAlphabetically = !_sortAlphabetically;
+            });
+          },
+          style: IconButton.styleFrom(
+            backgroundColor: Colors.white,
+            foregroundColor: primaryColor,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: const BorderSide(
+                color: Color(0xFFE8EBF4),
+              ),
+            ),
+          ),
+          icon: Icon(
+            _sortAlphabetically
+                ? Icons.sort_by_alpha_rounded
+                : Icons.sort_rounded,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFilterChip({
+    required String title,
+    required bool selected,
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return FilterChip(
+      selected: selected,
+      showCheckmark: false,
+      onSelected: (_) => onTap(),
+      avatar: Icon(
+        icon,
+        size: 16,
+        color: selected ? Colors.white : primaryColor,
+      ),
+      label: Text(title),
+      labelStyle: TextStyle(
+        color: selected ? Colors.white : primaryColor,
+        fontSize: 12,
+        fontWeight: FontWeight.w700,
+      ),
+      backgroundColor: Colors.white,
+      selectedColor: primaryColor,
+      side: BorderSide(
+        color: selected
+            ? primaryColor
+            : const Color(0xFFE6E9F2),
+      ),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+      ),
+    );
+  }
+
+  // --------------------------------------------------
+  // CONTINUE LEARNING
+  // --------------------------------------------------
+
+  Widget _buildContinueLearning() {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () {
+          final category = learningCategories.firstWhere(
+            (item) => item.title == _recentCategory,
+          );
+
+          _openCategory(category);
+        },
+        borderRadius: BorderRadius.circular(17),
+        child: Ink(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [
+                Color(0xFF243B80),
+                Color(0xFF526DE0),
+              ],
+            ),
+            borderRadius: BorderRadius.circular(17),
+            boxShadow: [
+              BoxShadow(
+                color: primaryColor.withOpacity(0.15),
+                blurRadius: 14,
+                offset: const Offset(0, 5),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.17),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: const Icon(
+                  Icons.play_arrow_rounded,
+                  color: Colors.white,
+                  size: 28,
+                ),
+              ),
+              const SizedBox(width: 13),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'CONTINUE LEARNING',
+                      style: TextStyle(
+                        color: Color(0xFFDCE4FF),
+                        fontSize: 9,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      _recentCategory ?? '',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(
+                Icons.arrow_forward_ios_rounded,
+                color: Colors.white,
+                size: 16,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // --------------------------------------------------
+  // SECTION HEADING
+  // --------------------------------------------------
+
+  Widget _buildSectionHeading(int count) {
+    return Row(
+      children: [
+        const Expanded(
+          child: Text(
+            'Available Subjects',
+            style: TextStyle(
+              color: Color(0xFF1C2850),
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+        Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: 10,
+            vertical: 6,
+          ),
+          decoration: BoxDecoration(
+            color: const Color(0xFFE9EDFF),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Text(
+            '$count ${count == 1 ? 'category' : 'categories'}',
+            style: const TextStyle(
+              color: primaryColor,
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // --------------------------------------------------
+  // EMPTY STATE
+  // --------------------------------------------------
+
+  Widget _buildEmptyState() {
+    final bool isSearching =
+        _searchController.text.trim().isNotEmpty;
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(30),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 85,
+              height: 85,
+              decoration: BoxDecoration(
+                color: const Color(0xFFE9EDFF),
+                borderRadius: BorderRadius.circular(25),
+              ),
+              child: Icon(
+                isSearching
+                    ? Icons.search_off_rounded
+                    : Icons.bookmark_border_rounded,
+                color: primaryColor,
+                size: 40,
+              ),
+            ),
+            const SizedBox(height: 18),
+            Text(
+              isSearching
+                  ? 'No categories found'
+                  : 'No saved categories yet',
+              style: const TextStyle(
+                color: Color(0xFF1C2850),
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              isSearching
+                  ? 'Try another search keyword.'
+                  : 'Tap the bookmark icon on a category to save it.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Color(0xFF858DA3),
+                fontSize: 13,
+                height: 1.5,
+              ),
+            ),
+            const SizedBox(height: 18),
+            OutlinedButton.icon(
+              onPressed: () {
+                setState(() {
+                  _showSavedOnly = false;
+                  _searchController.clear();
+                });
+              },
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('Show all categories'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: primaryColor,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
+
+// ==================================================
+// CATEGORY CARD
+// ==================================================
 
 class _CategoryCard extends StatelessWidget {
   final String title;
   final IconData icon;
   final int number;
+  final bool isFavorite;
   final VoidCallback onTap;
+  final VoidCallback onFavorite;
 
   const _CategoryCard({
     required this.title,
     required this.icon,
     required this.number,
+    required this.isFavorite,
     required this.onTap,
+    required this.onFavorite,
   });
 
   static const Color primaryColor = Color(0xFF243B80);
@@ -413,9 +883,7 @@ class _CategoryCard extends StatelessWidget {
                         height: 1.3,
                       ),
                     ),
-
                     const SizedBox(height: 5),
-
                     const Text(
                       'Explore lessons and practice',
                       maxLines: 1,
@@ -429,7 +897,29 @@ class _CategoryCard extends StatelessWidget {
                 ),
               ),
 
-              const SizedBox(width: 8),
+              const SizedBox(width: 5),
+
+              // Favourite button
+              IconButton(
+                tooltip: isFavorite
+                    ? 'Remove from saved'
+                    : 'Save category',
+                onPressed: onFavorite,
+                visualDensity: VisualDensity.compact,
+                icon: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  child: Icon(
+                    isFavorite
+                        ? Icons.bookmark_rounded
+                        : Icons.bookmark_border_rounded,
+                    key: ValueKey(isFavorite),
+                    color: isFavorite
+                        ? const Color(0xFFFFB547)
+                        : const Color(0xFF9299AA),
+                    size: 23,
+                  ),
+                ),
+              ),
 
               // Navigation icon
               Container(

@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 // ============================================================
@@ -132,7 +131,6 @@ const subtopicsByCategory = <String, List<String>>{
     'Future Tenses',
     'Modal Verbs',
   ],
-
   'Sentence Structure': [
     'Simple Sentences',
     'Compound Sentences',
@@ -140,7 +138,6 @@ const subtopicsByCategory = <String, List<String>>{
     'Questions and Negations',
     'Passive Voice',
   ],
-
   'Writing Skills': [
     'Curriculum Vitae (CV)',
     'Formal Letter Writing',
@@ -149,7 +146,6 @@ const subtopicsByCategory = <String, List<String>>{
     'Email Writing',
     'Essay Writing',
   ],
-
   'Phonology & Pronunciation': [
     'Vowels',
     'Consonants',
@@ -158,7 +154,6 @@ const subtopicsByCategory = <String, List<String>>{
     'Linking Sounds',
     'Pronunciation Practice',
   ],
-
   'English Conversations': [
     'Greetings & Introductions',
     'At a Restaurant',
@@ -169,7 +164,6 @@ const subtopicsByCategory = <String, List<String>>{
     'Telephone Conversations',
     'Socializing',
   ],
-
   'Videos': [
     'English Grammar Fundamentals',
     'Daily Conversation Practice',
@@ -177,7 +171,6 @@ const subtopicsByCategory = <String, List<String>>{
     'Writing Workshop',
     'Listening Comprehension Exercises',
   ],
-
   'English Tests': [
     'Multiple Choice Questions',
     'Fill in the Blanks',
@@ -195,8 +188,7 @@ const subtopicsByCategory = <String, List<String>>{
 // These are website links, not direct audio or video files.
 // They can be opened using url_launcher or another link handler.
 
-const learningResourcesByCategory =
-    <String, List<LearningResource>>{
+const learningResourcesByCategory = <String, List<LearningResource>>{
   'Grammar & Tenses': [
     LearningResource(
       title: 'British Council Grammar',
@@ -211,7 +203,6 @@ const learningResourcesByCategory =
       url: 'https://www.bbclearningenglish.org/',
     ),
   ],
-
   'Sentence Structure': [
     LearningResource(
       title: 'British Council Grammar',
@@ -221,12 +212,10 @@ const learningResourcesByCategory =
     ),
     LearningResource(
       title: 'Cambridge Dictionary',
-      description:
-          'Explore English grammar, words and usage examples.',
+      description: 'Explore English grammar, words and usage examples.',
       url: 'https://dictionary.cambridge.org/grammar/',
     ),
   ],
-
   'Writing Skills': [
     LearningResource(
       title: 'British Council Writing',
@@ -236,12 +225,10 @@ const learningResourcesByCategory =
     ),
     LearningResource(
       title: 'Cambridge Write & Improve',
-      description:
-          'Practise writing and receive automated feedback.',
+      description: 'Practise writing and receive automated feedback.',
       url: 'https://writeandimprove.com/',
     ),
   ],
-
   'Phonology & Pronunciation': [
     LearningResource(
       title: 'Cambridge Pronunciation',
@@ -262,12 +249,10 @@ const learningResourcesByCategory =
       url: 'https://www.britishcouncil.or.tz/english/online/apps',
     ),
   ],
-
   'English Conversations': [
     LearningResource(
       title: 'British Council Speaking',
-      description:
-          'Practise everyday communication and speaking activities.',
+      description: 'Practise everyday communication and speaking activities.',
       url: 'https://learnenglish.britishcouncil.org/skills/speaking',
     ),
     LearningResource(
@@ -277,7 +262,6 @@ const learningResourcesByCategory =
       url: 'https://www.bbclearningenglish.org/',
     ),
   ],
-
   'Videos': [
     LearningResource(
       title: 'BBC Learning English Videos',
@@ -292,7 +276,6 @@ const learningResourcesByCategory =
       url: 'https://learnenglish.britishcouncil.org/free-resources',
     ),
   ],
-
   'English Tests': [
     LearningResource(
       title: 'British Council Learning Activities',
@@ -302,8 +285,7 @@ const learningResourcesByCategory =
     ),
     LearningResource(
       title: 'Cambridge English',
-      description:
-          'Explore English learning and assessment resources.',
+      description: 'Explore English learning and assessment resources.',
       url: 'https://www.cambridgeenglish.org/learning-english/',
     ),
   ],
@@ -321,4 +303,21 @@ const learningResourcesByCategory =
 // Your PhonologyAudioScreen can display its existing
 // "audio unavailable" message when a URL is not available.
 
-const pronunciationAudioUrls = <String, String>{};
+const Map<String, String> pronunciationAudioUrls = {
+  // Vowel pronunciation
+  'Vowels': 'https://delivery-edge.libsyn.com/shows/90154/items/28296434/funfair.mp3',
+
+  // Consonant pronunciation
+  'Consonants': 'https://delivery-edge.libsyn.com/shows/90154/items/32273487/parisgames.mp3',
+
+  // Word stress practice
+  'Word Stress': 'https://delivery-edge.libsyn.com/shows/90154/items/39108790/londoneye.mp3',
+
+  // Intonation and showing interest
+  'Intonation':
+      'https://delivery-edge.libsyn.com/shows/90154/items/40540305/plumes.mp3',
+
+  // Linking words and connected speech
+  'Linking Sounds':
+      'https://www.podcastsinenglish.com/listen/level0/world1.mp3',
+};

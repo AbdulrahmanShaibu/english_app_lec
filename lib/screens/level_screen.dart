@@ -3,16 +3,91 @@ import 'package:flutter/material.dart';
 import '../data/learning_data.dart';
 import 'category_screen.dart';
 
-class LevelScreen extends StatelessWidget {
+class LevelScreen extends StatefulWidget {
   const LevelScreen({super.key});
 
+  @override
+  State<LevelScreen> createState() => _LevelScreenState();
+}
+
+class _LevelScreenState extends State<LevelScreen> {
   static const Color primaryColor = Color(0xFF243B80);
   static const Color accentColor = Color(0xFF526DE0);
   static const Color backgroundColor = Color(0xFFF4F6FC);
 
+  final TextEditingController _searchController =
+      TextEditingController();
+
+  final Set<String> _favoriteLevels = <String>{};
+
+  String? _recentLevel;
+  bool _showFavoritesOnly = false;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  // Filter levels according to search and favorites.
+  List<dynamic> get _filteredLevels {
+    final query = _searchController.text.trim().toLowerCase();
+
+    return learningLevels.where((level) {
+      final matchesSearch =
+          level.title.toLowerCase().contains(query);
+
+      final matchesFavorite = !_showFavoritesOnly ||
+          _favoriteLevels.contains(level.title);
+
+      return matchesSearch && matchesFavorite;
+    }).toList();
+  }
+
+  // Open the selected learning level.
+  void _openLevel(String title) {
+    setState(() {
+      _recentLevel = title;
+    });
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CategoryScreen(level: title),
+      ),
+    );
+  }
+
+  // Add or remove a favorite.
+  void _toggleFavorite(String title) {
+    setState(() {
+      if (_favoriteLevels.contains(title)) {
+        _favoriteLevels.remove(title);
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('$title removed from saved levels.'),
+            duration: const Duration(seconds: 1),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      } else {
+        _favoriteLevels.add(title);
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('$title added to saved levels.'),
+            duration: const Duration(seconds: 1),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    final levels = learningLevels;
+    final levels = _filteredLevels;
 
     return Scaffold(
       backgroundColor: backgroundColor,
@@ -21,70 +96,38 @@ class LevelScreen extends StatelessWidget {
           physics: const BouncingScrollPhysics(),
           slivers: [
             SliverToBoxAdapter(
-              child: _buildHeader(context),
+              child: _buildHeader(),
             ),
 
             SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(22, 28, 22, 16),
-                child: Row(
-                  children: [
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Choose Your Level',
-                            style: TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF1C2850),
-                            ),
-                          ),
-                          SizedBox(height: 6),
-                          Text(
-                            'Select a level to start learning English.',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: Color(0xFF858DA3),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFE9EDFF),
-                        borderRadius: BorderRadius.circular(15),
-                      ),
-                      child: const Icon(
-                        Icons.menu_book_rounded,
-                        color: primaryColor,
-                        size: 25,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              child: _buildWelcomeSection(),
             ),
 
+            SliverToBoxAdapter(
+              child: _buildSearchSection(),
+            ),
+
+            // Continue learning section.
+            if (_recentLevel != null &&
+                !_showFavoritesOnly &&
+                _searchController.text.isEmpty)
+              SliverToBoxAdapter(
+                child: _buildContinueLearning(),
+              ),
+
+            SliverToBoxAdapter(
+              child: _buildSectionHeading(levels.length),
+            ),
+
+            // Empty state.
             if (levels.isEmpty)
-              const SliverFillRemaining(
+              SliverFillRemaining(
                 hasScrollBody: false,
-                child: Center(
-                  child: Text(
-                    'No learning levels available.',
-                    style: TextStyle(
-                      color: Colors.blueGrey,
-                      fontSize: 15,
-                    ),
-                  ),
-                ),
+                child: _buildEmptyState(),
               )
             else
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(18, 4, 18, 30),
+                padding: const EdgeInsets.fromLTRB(18, 5, 18, 30),
                 sliver: SliverLayoutBuilder(
                   builder: (context, constraints) {
                     final width = constraints.crossAxisExtent;
@@ -110,17 +153,12 @@ class LevelScreen extends StatelessWidget {
                           return _LevelCard(
                             title: level.title,
                             imageUrl: level.imageUrl,
-                            number: index + 1,
-                            onTap: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => CategoryScreen(
-                                    level: level.title,
-                                  ),
-                                ),
-                              );
-                            },
+                            number: learningLevels.indexOf(level) + 1,
+                            isFavorite:
+                                _favoriteLevels.contains(level.title),
+                            onTap: () => _openLevel(level.title),
+                            onFavoriteTap: () =>
+                                _toggleFavorite(level.title),
                           );
                         },
                         childCount: levels.length,
@@ -135,7 +173,11 @@ class LevelScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildHeader(BuildContext context) {
+  // --------------------------------------------------
+  // HEADER
+  // --------------------------------------------------
+
+  Widget _buildHeader() {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(23, 22, 23, 30),
@@ -160,19 +202,32 @@ class LevelScreen extends StatelessWidget {
           Row(
             children: [
               Container(
-                width: 47,
-                height: 47,
+                width: 49,
+                height: 49,
                 decoration: BoxDecoration(
                   color: Colors.white.withOpacity(0.16),
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: const Icon(
-                  Icons.school_rounded,
-                  color: Colors.white,
-                  size: 28,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: Image.asset(
+                    'assets/images/school.png',
+                    width: 49,
+                    height: 49,
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) {
+                      return const Icon(
+                        Icons.school_rounded,
+                        color: Colors.white,
+                        size: 28,
+                      );
+                    },
+                  ),
                 ),
               ),
+
               const SizedBox(width: 12),
+
               const Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -198,6 +253,7 @@ class LevelScreen extends StatelessWidget {
                   ],
                 ),
               ),
+
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 12,
@@ -296,19 +352,431 @@ class LevelScreen extends StatelessWidget {
       ),
     );
   }
+
+  // --------------------------------------------------
+  // WELCOME SECTION
+  // --------------------------------------------------
+
+  Widget _buildWelcomeSection() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(22, 25, 22, 15),
+      child: Row(
+        children: [
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Choose Your Level',
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF1C2850),
+                  ),
+                ),
+                SizedBox(height: 6),
+                Text(
+                  'Select a level to start learning English.',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: Color(0xFF858DA3),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFE9EDFF),
+              borderRadius: BorderRadius.circular(15),
+            ),
+            child: const Icon(
+              Icons.menu_book_rounded,
+              color: primaryColor,
+              size: 25,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // --------------------------------------------------
+  // SEARCH AND FILTERS
+  // --------------------------------------------------
+
+  Widget _buildSearchSection() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Column(
+        children: [
+          TextField(
+            controller: _searchController,
+            onChanged: (_) {
+              setState(() {});
+            },
+            decoration: InputDecoration(
+              hintText: 'Search learning levels...',
+              hintStyle: const TextStyle(
+                color: Color(0xFF9AA3B8),
+                fontSize: 13,
+              ),
+              prefixIcon: const Icon(
+                Icons.search_rounded,
+                color: primaryColor,
+              ),
+              suffixIcon: _searchController.text.isNotEmpty
+                  ? IconButton(
+                      tooltip: 'Clear search',
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: () {
+                        _searchController.clear();
+                        setState(() {});
+                      },
+                    )
+                  : null,
+              filled: true,
+              fillColor: Colors.white,
+              contentPadding: const EdgeInsets.symmetric(
+                vertical: 16,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide.none,
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: const BorderSide(
+                  color: Color(0xFFE8ECF5),
+                ),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: const BorderSide(
+                  color: accentColor,
+                  width: 1.5,
+                ),
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 15),
+
+          Row(
+            children: [
+              _buildFilterChip(
+                title: 'All Levels',
+                icon: Icons.grid_view_rounded,
+                selected: !_showFavoritesOnly,
+                onTap: () {
+                  setState(() {
+                    _showFavoritesOnly = false;
+                  });
+                },
+              ),
+
+              const SizedBox(width: 10),
+
+              _buildFilterChip(
+                title: 'Saved',
+                icon: Icons.bookmark_rounded,
+                selected: _showFavoritesOnly,
+                onTap: () {
+                  setState(() {
+                    _showFavoritesOnly = true;
+                  });
+                },
+              ),
+
+              const Spacer(),
+
+              Text(
+                '${_favoriteLevels.length} saved',
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: Color(0xFF858DA3),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFilterChip({
+    required String title,
+    required IconData icon,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      child: Material(
+        color: selected ? primaryColor : Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 11,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  icon,
+                  size: 16,
+                  color: selected ? Colors.white : primaryColor,
+                ),
+                const SizedBox(width: 7),
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: selected ? Colors.white : primaryColor,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // --------------------------------------------------
+  // CONTINUE LEARNING
+  // --------------------------------------------------
+
+  Widget _buildContinueLearning() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 22, 20, 5),
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(17),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(17),
+          onTap: () => _openLevel(_recentLevel!),
+          child: Container(
+            padding: const EdgeInsets.all(15),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(17),
+              border: Border.all(
+                color: const Color(0xFFE8ECF5),
+              ),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE9EDFF),
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: const Icon(
+                    Icons.play_circle_fill_rounded,
+                    color: primaryColor,
+                    size: 28,
+                  ),
+                ),
+
+                const SizedBox(width: 12),
+
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'CONTINUE LEARNING',
+                        style: TextStyle(
+                          fontSize: 9,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 1,
+                          color: accentColor,
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        _recentLevel!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF1C2850),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                const Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  size: 17,
+                  color: primaryColor,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // --------------------------------------------------
+  // SECTION HEADING
+  // --------------------------------------------------
+
+  Widget _buildSectionHeading(int count) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(22, 25, 22, 12),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              _showFavoritesOnly
+                  ? 'Your Saved Levels'
+                  : 'Available Learning Levels',
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF1C2850),
+              ),
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 10,
+              vertical: 6,
+            ),
+            decoration: BoxDecoration(
+              color: const Color(0xFFE9EDFF),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(
+              '$count levels',
+              style: const TextStyle(
+                fontSize: 10,
+                color: primaryColor,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // --------------------------------------------------
+  // EMPTY STATE
+  // --------------------------------------------------
+
+  Widget _buildEmptyState() {
+    final hasSearch = _searchController.text.isNotEmpty;
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(30),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(23),
+              decoration: BoxDecoration(
+                color: const Color(0xFFE9EDFF),
+                borderRadius: BorderRadius.circular(25),
+              ),
+              child: Icon(
+                hasSearch
+                    ? Icons.search_off_rounded
+                    : Icons.bookmark_border_rounded,
+                color: primaryColor,
+                size: 45,
+              ),
+            ),
+
+            const SizedBox(height: 18),
+
+            Text(
+              hasSearch
+                  ? 'No matching levels found'
+                  : 'No saved levels yet',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF1C2850),
+              ),
+            ),
+
+            const SizedBox(height: 8),
+
+            Text(
+              hasSearch
+                  ? 'Try another search term.'
+                  : 'Bookmark a learning level to find it here.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Color(0xFF858DA3),
+                fontSize: 13,
+              ),
+            ),
+
+            const SizedBox(height: 18),
+
+            if (hasSearch)
+              TextButton.icon(
+                onPressed: () {
+                  _searchController.clear();
+                  setState(() {});
+                },
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('Clear Search'),
+              )
+            else if (_showFavoritesOnly)
+              TextButton.icon(
+                onPressed: () {
+                  setState(() {
+                    _showFavoritesOnly = false;
+                  });
+                },
+                icon: const Icon(Icons.grid_view_rounded),
+                label: const Text('View All Levels'),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }
+
+// ==================================================
+// LEARNING LEVEL CARD
+// ==================================================
 
 class _LevelCard extends StatelessWidget {
   final String title;
   final String imageUrl;
   final int number;
+  final bool isFavorite;
   final VoidCallback onTap;
+  final VoidCallback onFavoriteTap;
 
   const _LevelCard({
     required this.title,
     required this.imageUrl,
     required this.number,
+    required this.isFavorite,
     required this.onTap,
+    required this.onFavoriteTap,
   });
 
   static const Color primaryColor = Color(0xFF243B80);
@@ -330,6 +798,7 @@ class _LevelCard extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
+                  // Level image.
                   Image.network(
                     imageUrl,
                     fit: BoxFit.cover,
@@ -359,6 +828,7 @@ class _LevelCard extends StatelessWidget {
                     },
                   ),
 
+                  // Image gradient.
                   const DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
@@ -366,13 +836,14 @@ class _LevelCard extends StatelessWidget {
                         end: Alignment.bottomCenter,
                         colors: [
                           Colors.transparent,
-                          Color(0x44000000),
+                          Color(0x55000000),
                         ],
                         stops: [0.55, 1.0],
                       ),
                     ),
                   ),
 
+                  // Level number.
                   Positioned(
                     top: 11,
                     left: 11,
@@ -397,6 +868,33 @@ class _LevelCard extends StatelessWidget {
                     ),
                   ),
 
+                  // Favorite button.
+                  Positioned(
+                    top: 6,
+                    right: 6,
+                    child: Material(
+                      color: Colors.white,
+                      shape: const CircleBorder(),
+                      child: IconButton(
+                        tooltip: isFavorite
+                            ? 'Remove from saved levels'
+                            : 'Save this level',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: onFavoriteTap,
+                        icon: Icon(
+                          isFavorite
+                              ? Icons.bookmark_rounded
+                              : Icons.bookmark_border_rounded,
+                          color: isFavorite
+                              ? Colors.orange
+                              : primaryColor,
+                          size: 21,
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  // Arrow indicator.
                   const Positioned(
                     bottom: 12,
                     right: 12,
@@ -410,6 +908,7 @@ class _LevelCard extends StatelessWidget {
               ),
             ),
 
+            // Level title.
             Container(
               padding: const EdgeInsets.fromLTRB(12, 13, 12, 15),
               child: Text(
